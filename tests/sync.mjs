@@ -1,7 +1,10 @@
 // Two-device sync test against a running build. Uses a throwaway account.
 import puppeteer from 'puppeteer-core'
 const URL = process.env.APP_URL || 'http://localhost:4174/'
-const email = `pa-test-${Date.now()}@example.com`, pw = 'TestPass-' + Math.random().toString(36).slice(2, 10)
+// Sign-ups are disabled in the Supabase project. Pass SYNC_EMAIL/SYNC_PW for an
+// existing throwaway account; without them the test self-creates one (fails while sign-ups are off).
+const email = process.env.SYNC_EMAIL || `pa-test-${Date.now()}@example.com`, pw = process.env.SYNC_PW || 'TestPass-' + Math.random().toString(36).slice(2, 10)
+const canSignup = !process.env.SYNC_EMAIL
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] })
 const log = []; const ok = (n, c, x = '') => log.push(`${c ? 'PASS' : 'FAIL'} ${n} ${x}`)
 const dev = async () => { const c = await b.createBrowserContext(); const p = await c.newPage(); await p.setViewport({ width: 1100, height: 800 }); p.on('pageerror', (e) => log.push('PAGEERROR ' + e.message)); return p }
@@ -11,8 +14,9 @@ const stat = (p) => p.$eval('main', (e) => e.innerText)
 // Device A: create account, make progress
 const A = await dev(); await A.goto(URL + '#/settings', { waitUntil: 'networkidle0' })
 ok('signed-out shows form', !!(await A.$('#em')))
-await A.type('#em', email); await A.type('#pw', pw); await btn(A, 'Create account'); await sleep(3000)
+await A.type('#em', email); await A.type('#pw', pw); await btn(A, canSignup ? 'Create account' : 'Sign in'); await sleep(3000)
 ok('A signed in', (await stat(A)).includes('Signed in as ' + email))
+if (!(await stat(A)).includes('Signed in as ' + email)) { console.log(log.join('\n')); process.exit(1) }
 await A.goto(URL + '#/practice/x-order'); await A.waitForSelector('.choice'); await A.click('.choice:nth-child(2)'); await btn(A, 'Check answer'); await A.waitForSelector('.ok')
 await sleep(6000)
 await A.goto(URL + '#/settings'); await sleep(500)
