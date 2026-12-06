@@ -1,16 +1,30 @@
 import { useState } from 'react'
 import { useApp } from '../state'
-import { supabase } from '../lib/cloud'
+import { supabase, sendReset } from '../lib/cloud'
 import { localStore } from '../lib/store'
 export default function Settings() {
-  const { s, update, session, sync, syncNow } = useApp()
-  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
+  const { s, update, session, sync, syncNow, recovery, clearRecovery } = useApp()
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [npw, setNpw] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
   const auth = async (mode: 'in' | 'up') => {
     setBusy(true); setMsg('')
     const r = mode === 'in' ? await supabase.auth.signInWithPassword({ email, password: pw }) : await supabase.auth.signUp({ email, password: pw })
     if (r.error) setMsg(r.error.message)
     else if (mode === 'up' && !r.data.session) setMsg('Account created, but it needs email confirmation before you can sign in.')
     setBusy(false); if (!r.error) setPw('')
+  }
+  const saveNewPw = async () => {
+    setBusy(true); setMsg('')
+    const r = await supabase.auth.updateUser({ password: npw })
+    if (r.error) setMsg(r.error.message)
+    else { setMsg('Password updated. You are signed in with your new password.'); setNpw(''); clearRecovery() }
+    setBusy(false)
+  }
+  const forgot = async () => {
+    if (!email) { setMsg('Enter your email above first, then tap Forgot password.'); return }
+    setBusy(true); setMsg('')
+    const r = await sendReset(email)
+    setMsg(r.error ? r.error.message : 'If that email has an account, a reset link is on its way. Open it on this device.')
+    setBusy(false)
   }
   const exportData = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }))
@@ -32,9 +46,18 @@ export default function Settings() {
       </section>
       <section className="card">
         <h2>Account and sync</h2>
-        {session ? (
+        {recovery ? (
+          <form className="auth-form" onSubmit={(e) => { e.preventDefault(); void saveNewPw() }}>
+            <p className="muted">Reset link confirmed. Choose a new password for your account.</p>
+            <label className="muted small" htmlFor="npw">New password</label>
+            <input id="npw" type="password" autoComplete="new-password" minLength={8} required value={npw} onChange={(e) => setNpw(e.target.value)} />
+            <button className="btn" type="submit" disabled={busy}>Save new password</button>
+            {msg && <p role="alert" className="muted">{msg}</p>}
+          </form>
+        ) : session ? (
           <>
             <p className="muted">Signed in as {session.user.email}. Sync: {sync === 'synced' ? 'up to date' : sync === 'syncing' ? 'syncing...' : sync === 'error' ? 'could not sync (will retry, your progress is safe on this device)' : 'off'}.</p>
+            {msg && <p role="status" className="muted">{msg}</p>}
             <button className="btn" onClick={syncNow}>Sync now</button>
             <button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
           </>
@@ -47,6 +70,7 @@ export default function Settings() {
             <input id="pw" type="password" autoComplete="current-password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} />
             <button className="btn" type="submit" disabled={busy}>Sign in</button>
             <button className="btn" type="button" disabled={busy} onClick={() => void auth('up')}>Create account</button>
+            <button className="btn" type="button" disabled={busy} onClick={() => void forgot()}>Forgot password?</button>
             {msg && <p role="alert" className="muted">{msg}</p>}
           </form>
         )}

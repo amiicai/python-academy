@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session } from '@supabase/supabase-js'
 import { localStore, today, type State } from './lib/store'
 import { supabase, mergeStates, pull, push, type SyncStatus } from './lib/cloud'
-type Ctx = { s: State; update: (f: (s: State) => State) => void; session: Session | null; sync: SyncStatus; syncNow: () => void }
+type Ctx = { s: State; update: (f: (s: State) => State) => void; session: Session | null; sync: SyncStatus; syncNow: () => void; recovery: boolean; clearRecovery: () => void }
 const C = createContext<Ctx>(null as any)
 export const useApp = () => useContext(C)
 export function Provider({ children, trackTime }: { children: ReactNode; trackTime: boolean }) {
@@ -10,13 +10,18 @@ export function Provider({ children, trackTime }: { children: ReactNode; trackTi
   const update = useCallback((f: (s: State) => State) => setS((prev) => { const n = f(prev); localStore.save(n); return n }), [])
   const track = useRef(trackTime); track.current = trackTime
   const [session, setSession] = useState<Session | null>(null)
+  const [recovery, setRecovery] = useState(false) // true when a password-recovery link opened the app
+  const clearRecovery = useCallback(() => setRecovery(false), [])
   const [sync, setSync] = useState<SyncStatus>('signed-out')
   const sRef = useRef(s); sRef.current = s
   const dirty = useRef(false)
   const ready = useRef(false) // true only after the first successful pull+merge, so a failed pull can never overwrite the cloud copy
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, sess) => setSession(sess))
+    const { data: sub } = supabase.auth.onAuthStateChange((e, sess) => {
+      setSession(sess)
+      if (e === 'PASSWORD_RECOVERY') { setRecovery(true); location.hash = '/settings' }
+    })
     return () => sub.subscription.unsubscribe()
   }, [])
   const syncNow = useCallback(async () => {
@@ -47,5 +52,5 @@ export function Provider({ children, trackTime }: { children: ReactNode; trackTi
     }, 5000)
     return () => clearInterval(t)
   }, [update])
-  return <C.Provider value={{ s, update, session, sync, syncNow }}>{children}</C.Provider>
+  return <C.Provider value={{ s, update, session, sync, syncNow, recovery, clearRecovery }}>{children}</C.Provider>
 }

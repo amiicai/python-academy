@@ -8,6 +8,11 @@ export const supabase = createClient(URL, KEY, { auth: { persistSession: true, a
 
 export type SyncStatus = 'signed-out' | 'syncing' | 'synced' | 'error'
 
+// One row per user per app section. Python Academy is the 'learning' section; future
+// Life OS sections (personal, business, content, career) get their own rows with the
+// same RLS template, so they can never read or break each other's data.
+const SECTION = 'learning'
+
 // Merge two progress states without losing anything from either device.
 export function mergeStates(local: State, remote: Partial<State> | null): State {
   if (!remote) return local
@@ -38,11 +43,15 @@ export function mergeStates(local: State, remote: Partial<State> | null): State 
 }
 
 export async function pull(session: Session): Promise<Partial<State> | null> {
-  const { data, error } = await supabase.from('user_state').select('data').eq('user_id', session.user.id).maybeSingle()
+  const { data, error } = await supabase.from('user_state').select('data').eq('user_id', session.user.id).eq('section', SECTION).maybeSingle()
   if (error) throw error
   return (data?.data as Partial<State>) ?? null
 }
 export async function push(session: Session, s: State) {
-  const { error } = await supabase.from('user_state').upsert({ user_id: session.user.id, data: s, updated_at: new Date().toISOString() })
+  const { error } = await supabase.from('user_state').upsert({ user_id: session.user.id, section: SECTION, data: s, updated_at: new Date().toISOString() })
   if (error) throw error
+}
+// Emails a recovery link that opens the app in password-reset mode.
+export async function sendReset(email: string) {
+  return supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname })
 }
