@@ -1,7 +1,17 @@
+import { useState } from 'react'
 import { useApp } from '../state'
+import { supabase } from '../lib/cloud'
 import { localStore } from '../lib/store'
 export default function Settings() {
-  const { s, update } = useApp()
+  const { s, update, session, sync, syncNow } = useApp()
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
+  const auth = async (mode: 'in' | 'up') => {
+    setBusy(true); setMsg('')
+    const r = mode === 'in' ? await supabase.auth.signInWithPassword({ email, password: pw }) : await supabase.auth.signUp({ email, password: pw })
+    if (r.error) setMsg(r.error.message)
+    else if (mode === 'up' && !r.data.session) setMsg('Account created, but it needs email confirmation before you can sign in.')
+    setBusy(false); if (!r.error) setPw('')
+  }
   const exportData = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a'); a.href = url; a.download = 'python-academy-progress.json'; a.click(); URL.revokeObjectURL(url)
@@ -21,10 +31,32 @@ export default function Settings() {
         <input id="tgt" type="number" min={5} max={240} value={s.settings.dailyTargetMin} onChange={(e) => update((p) => ({ ...p, settings: { ...p.settings, dailyTargetMin: Math.max(5, Math.min(240, +e.target.value || 20)) } }))} />
       </section>
       <section className="card">
+        <h2>Account and sync</h2>
+        {session ? (
+          <>
+            <p className="muted">Signed in as {session.user.email}. Sync: {sync === 'synced' ? 'up to date' : sync === 'syncing' ? 'syncing...' : sync === 'error' ? 'could not sync (will retry, your progress is safe on this device)' : 'off'}.</p>
+            <button className="btn" onClick={syncNow}>Sync now</button>
+            <button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
+          </>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); void auth('in') }}>
+            <p className="muted">Optional. Without an account, progress stays on this device only.</p>
+            <label className="muted small" htmlFor="em">Email</label>
+            <input id="em" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label className="muted small" htmlFor="pw">Password</label>
+            <input id="pw" type="password" autoComplete="current-password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} />
+            <button className="btn" type="submit" disabled={busy}>Sign in</button>
+            <button className="btn" type="button" disabled={busy} onClick={() => void auth('up')}>Create account</button>
+            {msg && <p role="alert" className="muted">{msg}</p>}
+          </form>
+        )}
+      </section>
+      <section className="card">
         <h2>Your data</h2>
-        <p className="muted">Phase 1 stores progress on this device only. It does not sync between phone and computer until the database is connected (Checkpoint E).</p>
+        <p className="muted">Progress is saved on this device. Sign in below to also sync it between your phone and computer.</p>
         <button className="btn" onClick={exportData}>Export progress (JSON)</button>
         <button className="btn danger" onClick={() => { if (confirm('Erase ALL progress on this device? This cannot be undone.')) { localStorage.removeItem('pyacademy.v1'); location.reload() } }}>Erase progress on this device</button>
+        {session && <p className="muted small">You are signed in, so erased progress comes back from your account on the next sync. Sign out first to erase only this device.</p>}
       </section>
     </div>
   )
