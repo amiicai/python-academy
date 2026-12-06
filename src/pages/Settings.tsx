@@ -39,7 +39,7 @@ export default function Settings() {
             <button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
           </>
         ) : (
-          <form onSubmit={(e) => { e.preventDefault(); void auth('in') }}>
+          <form className="auth-form" onSubmit={(e) => { e.preventDefault(); void auth('in') }}>
             <p className="muted">Optional. Without an account, progress stays on this device only.</p>
             <label className="muted small" htmlFor="em">Email</label>
             <input id="em" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
