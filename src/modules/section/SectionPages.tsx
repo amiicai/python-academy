@@ -20,7 +20,7 @@ function SectionExtra({ section }: { section: SectionDef }) {
   if (section.slug === 'content') {
     return (
       <section className="card">
-        <h2>Brands</h2>
+        <h2>Channels & Brands</h2>
         <div className="row"><div><div className="mid">AMIIC <SampleTag /></div><div className="small muted">Example brand showing the layout, not your real data.</div></div></div>
       </section>
     )
@@ -49,7 +49,7 @@ export function SectionDashboard({ section }: { section: SectionDef }) {
       <div className="tiles">
         {section.pages.map(p => (
           <Tile key={p.slug} to={`#/${section.slug}/${p.slug}`} icon={p.icon} title={p.title} blurb={p.blurb}
-            badge={section.slug === 'content' && p.slug === 'brands' ? <SampleTag /> : undefined} />
+            badge={section.slug === 'content' && p.slug === 'channels-brands' ? <SampleTag /> : undefined} />
         ))}
       </div>
     </div>
@@ -57,7 +57,7 @@ export function SectionDashboard({ section }: { section: SectionDef }) {
 }
 
 function PageSample({ section, page }: { section: SectionDef; page: PageDef }) {
-  if (section.slug === 'content' && page.slug === 'brands') {
+  if (section.slug === 'content' && page.slug === 'channels-brands') {
     return (
       <section className="card">
         <div className="row"><div><div className="mid">AMIIC <SampleTag /></div><div className="small muted">AI education brand. Example entry, not real data.</div></div></div>

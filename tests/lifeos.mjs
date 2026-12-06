@@ -13,6 +13,16 @@ const pageSlugs = pageBlocks.map(b => [...b.matchAll(/slug: '([a-z-]+)'/g)].map(
 sections.forEach((s, i) => { routes.push('/' + s); pageSlugs[i].forEach(p => routes.push(`/${s}/${p}`)) })
 routes.push('/path', '/learning/python-academy')
 
+
+// Exact page names and order from Ahmed's 11:18 spec. Any rename/reorder/extra fails here.
+const SPEC_PAGES = {
+  personal: ['Muslim Daily', 'Habits', 'Routines', 'Goals', 'People', 'Notes & Journal', 'Health & Fitness', 'Personal Documents'],
+  finance: ['Accounts', 'Transactions', 'Income', 'Expenses', 'Transfers', 'Budget', 'Categories', 'Bills & Payments', 'Subscriptions', 'Savings Goals', 'Debts', 'Investments', 'Reports'],
+  content: ['Channels & Brands', 'Platforms', 'Ideas', 'Content Calendar', 'Content Pipeline', 'Scripts', 'Resources', 'Production Studio', 'Analytics'],
+  business: ['Projects', 'Tasks', 'Products', 'Shops', 'Customers', 'Leads', 'Sales & Orders', 'Services', 'Business Resources', 'Reports'],
+  career: ['Career Roadmap', 'Career Goals', 'Skills & Competencies', 'Portfolio & Projects', 'Experience', 'CV & Professional Profile', 'Job Applications', 'Companies', 'Networking', 'Certifications'],
+  learning: ['Learning Paths', 'Courses', 'Subjects', 'Lessons', 'Exercises & Quizzes', 'Projects & Practice', 'Resources Library', 'Notes & Flashcards', 'Study Schedule', 'Skills Tracker', 'English Learning', 'Python Academy'],
+}
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] })
 const errors = []
 async function ctx(w, h, mobile) {
@@ -70,6 +80,13 @@ await m.waitForFunction(() => location.hash === '#/learning', { timeout: 5000 })
 ok('more sheet navigates and closes', await m.$('.sheet') === null)
 ok('learning dashboard shows real stats', (await m.$eval('h1', e => e.textContent)) === 'Learning' && (await m.$eval('main', e => e.textContent)).includes('Your learning now'))
 await m.screenshot({ path: 'shots/L-mobile-learning.png' })
+
+// Section dashboards list exactly the spec pages, in spec order
+for (const s of sections) {
+  await m.goto(BASE + '#/' + s, { waitUntil: 'networkidle0' })
+  const tiles = await m.$$eval('.tiles .tile .ttitle', els => els.map(e => e.textContent.replace(/\s*Sample\s*$/, '').trim()))
+  ok(s + ' pages match spec exactly', JSON.stringify(tiles) === JSON.stringify(SPEC_PAGES[s]), JSON.stringify(tiles))
+}
 // Muslim Daily first in Personal
 await m.goto(BASE + '#/personal', { waitUntil: 'networkidle0' })
 const firstTile = await m.$eval('.tiles .tile', e => e.getAttribute('href'))
