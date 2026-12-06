@@ -30,7 +30,7 @@ await p.goto(URL + '#/practice/x-order'); await p.waitForSelector('.choice')
 await p.click('.choice:nth-child(2)'); await clickBtn('Check answer'); await p.waitForSelector('.ok')
 await p.screenshot({ path: 'shots/C-mobile-mcq.png' })
 // dashboard reflects real data
-await p.goto(URL + '#/'); await p.reload({ waitUntil: 'networkidle0' })
+await p.goto(URL + '#/learning/python-academy'); await p.reload({ waitUntil: 'networkidle0' })
 const txt = await p.$eval('main', (e) => e.innerText)
 ok('dashboard shows 2 passed of 2 attempted (add + mcq)', /2\s*of 2 attempted/.test(txt), txt.match(/\d+\s*of \d+ attempted/)?.[0])
 ok('quiz performance 1/1', txt.includes('1/1'))
